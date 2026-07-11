@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>결제 프로그램</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FFFDF7; --ink:#3A2E1F; --orange:#E8833A; --orange-soft:#F5C98A;
+    --pink-bg:#FFE3E3; --pink:#C0392B;
+    --mint-bg:#E3F2E9; --mint:#1E7A46;
+    --blue-bg:#E3ECFA; --blue:#1F5AA8;
+    --yellow-bg:#FFF3D6; --yellow:#B07A10;
+    --lav-bg:#EFE8FF; --lav:#7048C8;
+    --shadow:#EAE2D3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:'Noto Sans KR',sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    user-select:none;-webkit-user-select:none;
+  }
+  /* 키오스크 프레임 */
+  .kiosk{
+    width:min(96vw,760px);
+    height:min(96vh,1000px);
+    max-height:96vh;
+    border:3px solid var(--orange);
+    outline:1px solid var(--orange-soft);
+    outline-offset:-9px;
+    border-radius:28px;
+    background:var(--cream);
+    display:flex;flex-direction:column;
+    padding:26px 26px 22px;
+    position:relative;
+    overflow:hidden;
+  }
+  /* 진행 점 */
+  .dots{display:flex;gap:10px;justify-content:center;margin-bottom:6px;}
+  .dot{width:12px;height:12px;border-radius:50%;background:#E9DFC F;background:#E9DFCF;transition:all .3s;}
+  .dot.on{background:var(--orange);transform:scale(1.25);}
+
+  .screen{
+    flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;gap:4vmin;animation:fadeIn .35s ease;
+  }
+  .screen.active{display:flex;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+
+  h1{font-family:'Jua',sans-serif;font-size:clamp(28px,5.2vmin,44px);font-weight:400;line-height:1.3;}
+  h1 .accent{color:var(--orange);}
+  .underline{width:120px;height:5px;border-radius:3px;background:var(--orange);margin:-6px auto 0;}
+
+  /* 1. 상품 카드 */
+  .items{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;width:100%;max-width:640px;}
+  .item{
+    border-radius:18px;border:2.5px solid;padding:22px 10px 18px;cursor:pointer;
+    box-shadow:4px 4px 0 var(--shadow);
+    transition:transform .12s, box-shadow .12s;
+    display:flex;flex-direction:column;align-items:center;gap:10px;
+  }
+  .item:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);}
+  .item .emoji{font-size:clamp(34px,7vmin,52px);line-height:1;}
+  .item .name{font-family:'Jua',sans-serif;font-size:clamp(19px,3.4vmin,26px);}
+  .item.c1{background:var(--pink-bg);border-color:var(--pink);color:var(--pink);}
+  .item.c2{background:var(--mint-bg);border-color:var(--mint);color:var(--mint);}
+  .item.c3{background:var(--blue-bg);border-color:var(--blue);color:var(--blue);}
+  .item.c4{background:var(--yellow-bg);border-color:var(--yellow);color:var(--yellow);}
+  .item.c5{background:var(--lav-bg);border-color:var(--lav);color:var(--lav);}
+
+  /* 2. 금액 버튼 */
+  .prices{display:flex;flex-direction:column;gap:14px;width:100%;max-width:420px;}
+  .price{
+    font-family:'Jua',sans-serif;font-size:clamp(24px,4.6vmin,34px);
+    padding:16px;border-radius:16px;border:2.5px solid var(--orange);
+    background:#fff;color:var(--ink);cursor:pointer;
+    box-shadow:4px 4px 0 var(--shadow);
+    transition:transform .12s, box-shadow .12s, background .12s;
+  }
+  .price:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);background:var(--yellow-bg);}
+
+  /* 3. 결제수단 */
+  .methods{display:flex;gap:20px;width:100%;max-width:560px;}
+  .method{
+    flex:1;border-radius:20px;border:2.5px solid;padding:34px 10px;cursor:pointer;
+    box-shadow:4px 4px 0 var(--shadow);
+    display:flex;flex-direction:column;align-items:center;gap:12px;
+    transition:transform .12s, box-shadow .12s;
+    font-family:'Jua',sans-serif;font-size:clamp(24px,4.6vmin,34px);
+  }
+  .method:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);}
+  .method .emoji{font-size:clamp(44px,9vmin,66px);}
+  .method.cash{background:var(--mint-bg);border-color:var(--mint);color:var(--mint);}
+  .method.card{background:var(--blue-bg);border-color:var(--blue);color:var(--blue);}
+
+  .summary{
+    display:inline-flex;align-items:center;gap:12px;
+    background:#fff;border:2px dashed var(--orange-soft);border-radius:14px;
+    padding:10px 22px;font-size:clamp(17px,3vmin,22px);font-weight:500;
+  }
+  .summary b{font-family:'Jua',sans-serif;color:var(--orange);font-weight:400;font-size:1.15em;}
+
+  /* 4. 카드 터치 화면 */
+  #tapZone{cursor:pointer;}
+  .amount-big{
+    font-family:'Jua',sans-serif;font-size:clamp(46px,9vmin,72px);color:var(--ink);
+  }
+  .amount-big small{font-size:.55em;color:var(--orange);}
+  .tap-area{position:relative;width:min(56vmin,300px);height:min(56vmin,300px);display:flex;align-items:center;justify-content:center;}
+  .ring{
+    position:absolute;inset:0;border:4px solid var(--blue);border-radius:50%;
+    opacity:0;animation:pulse 2s ease-out infinite;
+  }
+  .ring:nth-child(2){animation-delay:.65s;}
+  .ring:nth-child(3){animation-delay:1.3s;}
+  @keyframes pulse{0%{transform:scale(.45);opacity:.8;}100%{transform:scale(1.15);opacity:0;}}
+  .cardpic{
+    width:min(34vmin,180px);height:min(22vmin,116px);border-radius:14px;
+    background:linear-gradient(135deg,#1F5AA8,#4d8bd8);
+    box-shadow:0 10px 24px rgba(31,90,168,.35);
+    position:relative;animation:floatCard 2.2s ease-in-out infinite;
+    z-index:2;
+  }
+  .cardpic::before{content:'';position:absolute;left:14px;top:20px;width:34px;height:26px;border-radius:5px;background:#FFD87A;}
+  .cardpic::after{content:'CARD';position:absolute;right:14px;bottom:12px;color:#fff;font-weight:700;letter-spacing:2px;font-size:14px;}
+  @keyframes floatCard{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-14px) rotate(-4deg);}}
+  .hint{font-size:clamp(16px,2.8vmin,20px);color:#8a7a63;animation:blink 1.6s ease-in-out infinite;}
+  @keyframes blink{50%{opacity:.35;}}
+
+  /* 결제 중 */
+  .spinner{
+    width:70px;height:70px;border-radius:50%;
+    border:7px solid var(--orange-soft);border-top-color:var(--orange);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* 성공 화면 */
+  .check-wrap{
+    width:min(38vmin,170px);height:min(38vmin,170px);border-radius:50%;
+    background:var(--mint-bg);border:4px solid var(--mint);
+    display:flex;align-items:center;justify-content:center;
+    animation:pop .45s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes pop{from{transform:scale(0);}to{transform:scale(1);}}
+  .check-wrap svg{width:58%;height:58%;}
+  .check-wrap path{
+    stroke:var(--mint);stroke-width:9;fill:none;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:100;stroke-dashoffset:100;animation:draw .55s .25s ease forwards;
+  }
+  @keyframes draw{to{stroke-dashoffset:0;}}
+  .receipt{
+    background:#fff;border:2px dashed var(--orange-soft);border-radius:14px;
+    padding:16px 34px;font-size:clamp(17px,3vmin,22px);line-height:2;
+  }
+  .receipt b{font-family:'Jua',sans-serif;font-weight:400;color:var(--orange);}
+
+  .btn{
+    font-family:'Jua',sans-serif;font-size:clamp(20px,3.6vmin,27px);
+    padding:14px 44px;border-radius:999px;border:none;cursor:pointer;
+    background:var(--orange);color:#fff;box-shadow:4px 4px 0 var(--shadow);
+    transition:transform .12s, box-shadow .12s;
+  }
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);}
+  .btn.ghost{background:#fff;color:var(--orange);border:2.5px solid var(--orange);}
+
+  .back{
+    position:absolute;top:20px;left:22px;z-index:5;
+    font-family:'Jua',sans-serif;font-size:17px;color:#8a7a63;
+    background:none;border:none;cursor:pointer;display:none;
+  }
+  .back.show{display:block;}
+
+  .confetti{position:absolute;top:-14px;font-size:22px;animation:fall linear forwards;z-index:9;pointer-events:none;}
+  @keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.7;}}
+</style>
+</head>
+<body>
+<div class="kiosk" id="kiosk">
+  <button class="back" id="backBtn">← 뒤로</button>
+  <div class="dots" id="dots">
+    <div class="dot on"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+  </div>
+
+  <!-- 1. 상품 선택 -->
+  <div class="screen active" id="s1">
+    <div>
+      <h1>물건을 <span class="accent">선택</span>해 주세요</h1>
+      <div class="underline"></div>
+    </div>
+    <div class="items">
+      <div class="item c1" data-name="마스크팩"><div class="emoji">🧖</div><div class="name">마스크팩</div></div>
+      <div class="item c2" data-name="김"><div class="emoji">🍙</div><div class="name">김</div></div>
+      <div class="item c3" data-name="열쇠고리"><div class="emoji">🔑</div><div class="name">열쇠고리</div></div>
+      <div class="item c4" data-name="카드"><div class="emoji">💌</div><div class="name">카드</div></div>
+      <div class="item c5" data-name="문구류"><div class="emoji">✏️</div><div class="name">문구류</div></div>
+    </div>
+  </div>
+
+  <!-- 2. 금액 선택 -->
+  <div class="screen" id="s2">
+    <div>
+      <h1>금액을 <span class="accent">선택</span>해 주세요</h1>
+      <div class="underline"></div>
+    </div>
+    <div class="summary" id="pickedItem"></div>
+    <div class="prices">
+      <button class="price" data-price="1000">1,000원</button>
+      <button class="price" data-price="2000">2,000원</button>
+      <button class="price" data-price="3000">3,000원</button>
+      <button class="price" data-price="5000">5,000원</button>
+      <button class="price" data-price="10000">10,000원</button>
+    </div>
+  </div>
+
+  <!-- 3. 결제 방법 -->
+  <div class="screen" id="s3">
+    <div>
+      <h1>결제 방법을 <span class="accent">선택</span>해 주세요</h1>
+      <div class="underline"></div>
+    </div>
+    <div class="summary" id="pickedSum"></div>
+    <div class="methods">
+      <div class="method cash" id="cashBtn"><div class="emoji">💵</div>현금</div>
+      <div class="method card" id="cardBtn"><div class="emoji">💳</div>카드</div>
+    </div>
+  </div>
+
+  <!-- 4a. 카드 터치 -->
+  <div class="screen" id="s4card">
+    <div class="amount-big" id="cardAmount"></div>
+    <div class="tap-area" id="tapZone">
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="cardpic"></div>
+    </div>
+    <h1 style="font-size:clamp(24px,4.6vmin,36px);">카드를 화면에 <span class="accent">터치</span>해 주세요</h1>
+    <div class="hint">👆 화면 가운데를 터치하세요</div>
+  </div>
+
+  <!-- 4b. 현금 -->
+  <div class="screen" id="s4cash">
+    <div class="amount-big" id="cashAmount"></div>
+    <div style="font-size:clamp(40px,9vmin,64px);">💵</div>
+    <h1 style="font-size:clamp(24px,4.6vmin,36px);">현금을 직원에게 <span class="accent">주세요</span></h1>
+    <button class="btn" id="cashDone">현금을 냈어요</button>
+  </div>
+
+  <!-- 5. 결제 중 -->
+  <div class="screen" id="s5">
+    <div class="spinner"></div>
+    <h1>결제 중입니다<span class="accent" id="dots3">...</span></h1>
+  </div>
+
+  <!-- 6. 완료 -->
+  <div class="screen" id="s6">
+    <div class="check-wrap">
+      <svg viewBox="0 0 60 60"><path d="M13 32 L25 44 L48 18"/></svg>
+    </div>
+    <div>
+      <h1 style="font-size:clamp(34px,6.4vmin,52px);">결제되었습니다.</h1>
+      <h1 class="accent" style="margin-top:8px;">감사합니다! 🙇</h1>
+    </div>
+    <div class="receipt" id="receipt"></div>
+    <button class="btn ghost" id="restart">처음으로</button>
+  </div>
+</div>
+
+<script>
+  const state = { item:'', price:0, method:'' };
+  const screens = ['s1','s2','s3','s4card','s4cash','s5','s6'];
+  const stepOf = { s1:0, s2:1, s3:2, s4card:3, s4cash:3, s5:3, s6:4 };
+  let current = 's1';
+  const won = n => n.toLocaleString('ko-KR') + '원';
+
+  function show(id){
+    document.getElementById(current).classList.remove('active');
+    document.getElementById(id).classList.add('active');
+    current = id;
+    document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on', i <= stepOf[id]));
+    document.getElementById('backBtn').classList.toggle('show', ['s2','s3','s4card','s4cash'].includes(id));
+  }
+
+  /* ── 소리 (카드 단말기 느낌) ── */
+  let audioCtx = null;
+  function beep(freq, dur, delay=0, type='square', vol=0.12){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+      const t = audioCtx.currentTime + delay;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur);
+    }catch(e){}
+  }
+  const tapBeep    = () => beep(1350, .16);                       // 삑!
+  const clickBeep  = () => beep(900, .07, 0, 'sine', .08);
+  const successDing= () => { beep(880,.14,0,'sine',.14); beep(1320,.22,.14,'sine',.14); }; // 딩동
+
+  /* ── 1. 상품 ── */
+  document.querySelectorAll('.item').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      clickBeep();
+      state.item = el.dataset.name;
+      document.getElementById('pickedItem').innerHTML = '🛍️ 선택한 상품 : <b>'+state.item+'</b>';
+      show('s2');
+    });
+  });
+
+  /* ── 2. 금액 ── */
+  document.querySelectorAll('.price').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      clickBeep();
+      state.price = +el.dataset.price;
+      document.getElementById('pickedSum').innerHTML =
+        '🛍️ <b>'+state.item+'</b> &nbsp;·&nbsp; 💰 <b>'+won(state.price)+'</b>';
+      show('s3');
+    });
+  });
+
+  /* ── 3. 결제 방법 ── */
+  document.getElementById('cardBtn').addEventListener('click', ()=>{
+    clickBeep();
+    state.method = '카드';
+    document.getElementById('cardAmount').innerHTML = won(state.price)+' <small>결제</small>';
+    show('s4card');
+  });
+  document.getElementById('cashBtn').addEventListener('click', ()=>{
+    clickBeep();
+    state.method = '현금';
+    document.getElementById('cashAmount').innerHTML = won(state.price)+' <small>결제</small>';
+    show('s4cash');
+  });
+
+  /* ── 4a. 카드 터치 → 결제 ── */
+  let paying = false;
+  document.getElementById('s4card').addEventListener('click', ()=>{
+    if(paying) return; paying = true;
+    tapBeep();
+    if(navigator.vibrate) navigator.vibrate(80);
+    setTimeout(()=>{ show('s5'); processPay(); }, 350);
+  });
+
+  /* ── 4b. 현금 ── */
+  document.getElementById('cashDone').addEventListener('click', e=>{
+    e.stopPropagation();
+    clickBeep();
+    show('s5'); processPay();
+  });
+
+  /* ── 5 → 6 ── */
+  function processPay(){
+    let n = 0;
+    const iv = setInterval(()=>{
+      n = (n+1)%4;
+      document.getElementById('dots3').textContent = '.'.repeat(n||3);
+    }, 350);
+    setTimeout(()=>{
+      clearInterval(iv);
+      document.getElementById('receipt').innerHTML =
+        '상품 : <b>'+state.item+'</b><br>금액 : <b>'+won(state.price)+'</b><br>결제 : <b>'+state.method+'</b>';
+      show('s6');
+      successDing();
+      if(navigator.vibrate) navigator.vibrate([60,60,120]);
+      confetti();
+      paying = false;
+    }, 2200);
+  }
+
+  /* ── 컨페티 ── */
+  function confetti(){
+    const chars = ['🎉','✨','⭐','🧡','💛'];
+    for(let i=0;i<18;i++){
+      const s = document.createElement('div');
+      s.className = 'confetti';
+      s.textContent = chars[Math.floor(Math.random()*chars.length)];
+      s.style.left = Math.random()*92+'%';
+      s.style.animationDuration = (1.6+Math.random()*1.6)+'s';
+      s.style.animationDelay = (Math.random()*0.5)+'s';
+      document.getElementById('kiosk').appendChild(s);
+      setTimeout(()=>s.remove(), 4200);
+    }
+  }
+
+  /* ── 뒤로 / 처음으로 ── */
+  document.getElementById('backBtn').addEventListener('click', e=>{
+    e.stopPropagation();
+    clickBeep();
+    if(current==='s2') show('s1');
+    else if(current==='s3') show('s2');
+    else if(current==='s4card'||current==='s4cash') show('s3');
+  });
+  document.getElementById('restart').addEventListener('click', ()=>{
+    clickBeep();
+    state.item=''; state.price=0; state.method='';
+    show('s1');
+  });
+</script>
+</body>
+</html>
