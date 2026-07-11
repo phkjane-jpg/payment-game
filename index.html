@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>결제 프로그램</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#E8833A">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root{
@@ -176,6 +182,12 @@
   }
   .back.show{display:block;}
 
+  .fs-btn{
+    position:absolute;top:16px;right:18px;z-index:6;
+    font-family:'Jua',sans-serif;font-size:15px;color:#8a7a63;
+    background:#fff;border:1.5px solid var(--orange-soft);border-radius:999px;
+    padding:6px 14px;cursor:pointer;
+  }
   .confetti{position:absolute;top:-14px;font-size:22px;animation:fall linear forwards;z-index:9;pointer-events:none;}
   @keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.7;}}
 </style>
@@ -183,6 +195,7 @@
 <body>
 <div class="kiosk" id="kiosk">
   <button class="back" id="backBtn">← 뒤로</button>
+  <button class="fs-btn" id="fsBtn">⛶ 전체 화면</button>
   <div class="dots" id="dots">
     <div class="dot on"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
   </div>
@@ -387,6 +400,40 @@
       setTimeout(()=>s.remove(), 4200);
     }
   }
+
+  /* ── 전체 화면 & 화면 꺼짐 방지 ── */
+  const fsBtn = document.getElementById('fsBtn');
+  const isStandalone = window.matchMedia('(display-mode: fullscreen)').matches
+    || window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true;
+  if (isStandalone) fsBtn.style.display = 'none';   // 홈 화면 앱으로 열면 버튼 숨김
+
+  fsBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fsBtn.textContent = document.fullscreenElement ? '✕ 닫기' : '⛶ 전체 화면';
+  });
+
+  // 게임 중 화면이 꺼지지 않게 (지원되는 기기에서)
+  let wakeLock = null;
+  async function keepAwake(){
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+  }
+  document.addEventListener('click', () => { if (!wakeLock) keepAwake(); }, { once:true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { wakeLock = null; keepAwake(); }
+  });
+
+  // 두 손가락 확대/축소 방지 (키오스크 느낌 유지)
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
 
   /* ── 뒤로 / 처음으로 ── */
   document.getElementById('backBtn').addEventListener('click', e=>{
